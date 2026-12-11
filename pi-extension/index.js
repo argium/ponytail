@@ -6,7 +6,6 @@ const {
   RUNTIME_MODES,
   getDefaultMode,
   getQuietStartup,
-  getHideStatus,
   normalizeMode,
   normalizePersistedMode,
   isDeactivationCommand,
@@ -73,30 +72,6 @@ export { writeDefaultMode };
 export default function ponytailExtension(pi) {
   let currentMode = DEFAULT_MODE;
   let configuredDefaultMode = getDefaultMode();
-  let hideStatus = getHideStatus();
-  let isActive = false;
-  let lastCtx = null;
-
-  // -- Status bar --
-  function syncStatus(ctx) {
-    if (ctx) lastCtx = ctx;
-    const c = ctx || lastCtx;
-    // ponytail: hide the indicator but keep the ruleset active (#324).
-    if (hideStatus) return;
-    if (!c?.ui?.setStatus) return;
-    // ponytail: try/catch guards against pi-web theme proxy throwing before initTheme
-    let theme;
-    try { theme = c.ui.theme; if (!theme?.fg) return; } catch { return; }
-    if (currentMode === "off") {
-      c.ui.setStatus("ponytail", undefined);
-      return;
-    }
-    const levelIcons = { lite: "🌿", full: "⚡", ultra: "🔥" };
-    const icon = levelIcons[currentMode] || "";
-    const label = currentMode.toUpperCase();
-    const indicator = isActive ? theme.fg("accent", "●") : theme.fg("dim", "○");
-    c.ui.setStatus("ponytail", indicator + " 🐴 " + theme.fg("muted", "ponytail: ") + theme.fg("text", icon + " " + label));
-  }
 
   const setMode = (mode, ctx) => {
     const normalized = normalizePersistedMode(mode);
@@ -104,7 +79,6 @@ export default function ponytailExtension(pi) {
 
     currentMode = normalized;
     pi.appendEntry("ponytail-mode", { mode: normalized });
-    syncStatus(ctx);
     ctx?.ui?.notify?.(`Ponytail mode set to ${normalized}.`, "info");
   };
 
@@ -197,12 +171,10 @@ export default function ponytailExtension(pi) {
   const restoreSessionMode = (ctx) => {
     const entries = ctx?.sessionManager?.getBranch?.() || ctx?.sessionManager?.getEntries?.() || [];
     currentMode = resolveSessionMode(entries, configuredDefaultMode);
-    syncStatus(ctx);
   };
 
   pi.on("session_start", async (_event, ctx) => {
     configuredDefaultMode = getDefaultMode();
-    hideStatus = getHideStatus();
     restoreSessionMode(ctx);
     if (!getQuietStartup()) {
       ctx?.ui?.notify?.(`Ponytail loaded: ${currentMode}`, "info");
@@ -216,16 +188,6 @@ export default function ponytailExtension(pi) {
       restoreSessionMode(ctx);
     });
   }
-
-  pi.on("agent_start", async (_event, ctx) => {
-    isActive = true;
-    syncStatus(ctx);
-  });
-
-  pi.on("agent_end", async (_event, ctx) => {
-    isActive = false;
-    syncStatus(ctx);
-  });
 
   pi.on("before_agent_start", async (event) => {
     if (!currentMode || currentMode === "off") {

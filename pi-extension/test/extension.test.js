@@ -170,12 +170,12 @@ test("session_tree restores the selected branch's mode without persisting it", a
     const result = await events.get("before_agent_start")({ systemPrompt: "BASE" }, ctx);
     if (mode === "off") {
       assert.equal(result, undefined);
-      assert.equal(statusWrites.at(-1), undefined);
     } else {
       assert.ok(result?.systemPrompt.startsWith(`BASE\n\nPONYTAIL MODE ACTIVE — level: ${mode}\n`), `expected ${mode} instructions`);
-      assert.ok(statusWrites.at(-1).includes(mode.toUpperCase()));
     }
   }
+
+  assert.deepEqual(statusWrites, [], "status bar is disabled");
 
   assert.deepEqual(appendedEntries, [], "navigation must not append a new mode entry");
   assert.equal(notifications.length, notificationCount, "navigation must not repeat the startup toast");
@@ -255,52 +255,8 @@ test("a request mentioning normal mode stays active", async () => withTempConfig
   assert.match(result.systemPrompt, /PONYTAIL MODE ACTIVE/);
 }));
 
-test("status bar renders the mode and flips active on agent_start", async () => withTempConfig(async () => {
-  const { events } = createPiHarness();
-  const statusWrites = [];
-  const ctx = createCommandContext({
-    sessionManager: { getEntries: () => [{ type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } }] },
-    ui: { notify() {}, setStatus: (key, text) => statusWrites.push({ key, text }), theme: { fg: (_color, text) => text } },
-  });
-
-  await events.get("session_start")({ reason: "resume" }, ctx);
-  await events.get("agent_start")({}, ctx);
-
-  assert.equal(statusWrites.at(-2).key, "ponytail");
-  assert.match(statusWrites.at(-2).text, /○.*ULTRA/);
-  assert.match(statusWrites.at(-1).text, /●.*ULTRA/);
-}));
-
-test("off mode clears the status bar entry", async () => withTempConfig(async () => {
-  const { events } = createPiHarness();
-  const statusWrites = [];
-  const ctx = createCommandContext({
-    sessionManager: { getEntries: () => [{ type: "custom", customType: "ponytail-mode", data: { mode: "off" } }] },
-    ui: { notify() {}, setStatus: (key, text) => statusWrites.push({ key, text }), theme: { fg: (_color, text) => text } },
-  });
-
-  await events.get("session_start")({ reason: "resume" }, ctx);
-
-  assert.deepEqual(statusWrites.at(-1), { key: "ponytail", text: undefined });
-}));
-
-test("status bar stays silent when ui lacks a theme", async () => withTempConfig(async () => {
-  const { events } = createPiHarness();
-  const calls = [];
-  const ctx = createCommandContext({
-    sessionManager: { getEntries: () => [{ type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } }] },
-    ui: { notify() {}, setStatus: (_key, text) => calls.push(text) }, // setStatus present, theme absent
-  });
-
-  await events.get("session_start")({ reason: "resume" }, ctx);
-  await events.get("agent_start")({}, ctx);
-
-  assert.deepEqual(calls, []);
-}));
-
-test("PONYTAIL_HIDE_STATUS hides the indicator but keeps ponytail active (#324)", async () => withTempConfig(async () => {
-  process.env.PONYTAIL_HIDE_STATUS = "1";
-  const { events } = createPiHarness();
+test("status bar is disabled while keeping ponytail active", async () => withTempConfig(async () => {
+  const { events, commands } = createPiHarness();
   const statusWrites = [];
   const ctx = createCommandContext({
     sessionManager: { getEntries: () => [{ type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } }] },
@@ -308,43 +264,14 @@ test("PONYTAIL_HIDE_STATUS hides the indicator but keeps ponytail active (#324)"
   });
 
   await events.get("session_start")({ reason: "resume" }, ctx);
-  await events.get("agent_start")({}, ctx);
+  await commands.get("ponytail").handler("full", ctx);
+  await commands.get("ponytail").handler("off", ctx);
+  await commands.get("ponytail").handler("ultra", ctx);
   const injected = await events.get("before_agent_start")({ systemPrompt: "BASE" }, ctx);
 
-  assert.deepEqual(statusWrites, [], "status bar must not be drawn when hidden");
-  assert.match(injected.systemPrompt, /PONYTAIL MODE ACTIVE/, "ruleset must still inject while status is hidden");
-}));
-
-test("config.hideStatus hides the indicator but keeps ponytail active (#324)", async () => withTempConfig(async () => {
-  mkdirSync(join(process.env.XDG_CONFIG_HOME, "ponytail"), { recursive: true });
-  writeFileSync(join(process.env.XDG_CONFIG_HOME, "ponytail", "config.json"), JSON.stringify({ hideStatus: true }));
-  const { events } = createPiHarness();
-  const statusWrites = [];
-  const ctx = createCommandContext({
-    ui: { notify() {}, setStatus: (key, text) => statusWrites.push({ key, text }), theme: { fg: (_c, t) => t } },
-  });
-
-  await events.get("session_start")({ reason: "startup" }, ctx);
-  await events.get("agent_start")({}, ctx);
-  const injected = await events.get("before_agent_start")({ systemPrompt: "BASE" }, ctx);
-
-  assert.deepEqual(statusWrites, [], "config.hideStatus must suppress the status bar");
-  assert.match(injected.systemPrompt, /PONYTAIL MODE ACTIVE/, "ruleset must still inject while status is hidden");
-}));
-
-test("PONYTAIL_HIDE_STATUS=0 does not hide the indicator", async () => withTempConfig(async () => {
-  process.env.PONYTAIL_HIDE_STATUS = "0";
-  const { events } = createPiHarness();
-  const statusWrites = [];
-  const ctx = createCommandContext({
-    sessionManager: { getEntries: () => [{ type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } }] },
-    ui: { notify() {}, setStatus: (key, text) => statusWrites.push({ key, text }), theme: { fg: (_c, t) => t } },
-  });
-
-  await events.get("session_start")({ reason: "resume" }, ctx);
-  await events.get("agent_start")({}, ctx);
-
-  assert.ok(statusWrites.length > 0, "0 must be treated as 'do not hide'");
+  assert.deepEqual(statusWrites, [], "status bar must not be written");
+  assert.match(injected.systemPrompt, /PONYTAIL MODE ACTIVE/, "ruleset must still inject");
+  assert.doesNotMatch(injected.systemPrompt, /End your reply with one or two lines/i, "skipped line requirement must be removed");
 }));
 
 test("/ponytail autocompletes modes, commands and default <mode>", () => {
