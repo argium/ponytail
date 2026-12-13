@@ -65,10 +65,10 @@ function getFallbackInstructions(mode) {
     "- No abstraction, wrapper, type conversion, option, config, boilerplate or \"for later\" code nobody asked for. Keep values in the form the platform already gives you. Deletion beats addition. Keep the structure the codebase already has: its layers, interfaces and conventions.\n" +
     "- The shortest working diff wins, once you know everything it must touch. A one-liner that needs decoding is not short.\n" +
     "- Comment only the why the code cannot show, in one line.\n" +
-    "- Bug fix: before you edit, grep every caller of the function you touch, then fix the root cause once in the shared code.\n" +
+    "- Bug fix: before you edit, find every caller of the function you touch with LSP or rg, then fix the root cause once in the shared code.\n" +
     "- Code you move or merge keeps its error handling and validation.\n" +
     "- Between options of equal size, take the one that is correct on edge cases.\n" +
-    "- Lazy code without its check is unfinished: new non-trivial logic (a branch, a loop, a parser, money or security, or a whole new script or app) leaves one small test or an assert-based self-check. Trivial changes need none.\n" +
+    "- Lazy code without its check is unfinished: write tests for non-trivial production logic (a branch, a loop, a parser, money or security). Skip tests for trivial changes, one-off scripts, prototypes, and spikes unless asked.\n" +
     "- A shortcut with a known limit gets a code comment in this form: `shortcut: <the limit>, <when to upgrade>`.\n" +
     "\n" +
     "Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, prescribed tools, anything the user asked for.\n";

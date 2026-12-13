@@ -55,7 +55,7 @@ tested and fixed later. This is a report the user asked for, so give it in full.
 
 - Every finding needs a concrete case: "this input or situation leads to this
   wrong result". No case, no finding.
-- Before calling code unused, grep the whole tree for it, including tests,
+- Before calling code unused, search the whole tree with LSP or rg for it, including tests,
   fixtures, config, and string or dynamic references.
 - A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a
   decision, not a finding, unless the expected load already crosses it.
